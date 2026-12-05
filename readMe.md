@@ -1,6 +1,6 @@
 # @stefanasemota/sabi-auth
 
-[![Version](https://img.shields.io/badge/version-1.6.2-blue.svg)](https://github.com/stefanasemota/sabi-auth-lib)
+[![Version](https://img.shields.io/badge/version-1.6.3-blue.svg)](https://github.com/stefanasemota/sabi-auth-lib)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg)]()
 [![Firebase](https://img.shields.io/badge/Firebase-Firestore%20%7C%20Auth%20%7C%20Hosting-FFCA28?logo=firebase&logoColor=white)]()
@@ -16,7 +16,7 @@ A lightweight, generic Authentication & User Management library for Next.js and 
 
 - **Core (`src/core/domain.ts`):** Framework-agnostic TypeScript entities and contracts (`SabiUser`, `AuthContextType`, `SabiAuthConfig`).
 - **Application (`src/application/admin.service.ts`):** Server-only Next.js 15 session management, loop-killer middleware (`createAdminMiddleware`), dual-engine JWT verification (`getSabiVerifiedSession`), identity resolution (`resolveUserIdentityAction`), and locked field mutations (`updateLockedFieldAction`).
-- **Infrastructure (`src/SabiAuthProvider.tsx`):** React Client Provider subscribing to `onIdTokenChanged` with in-memory token caching, optimistic login state, cross-domain `.sabiai.work` session cookies, and optional `/api/auth/session` synchronization.
+- **Infrastructure (`src/SabiAuthProvider.tsx`):** React Client Provider subscribing to `onIdTokenChanged` with in-memory token caching, optimistic login state, and optional `HttpOnly` `/api/auth/session` synchronization.
 
 ## 🚀 Features
 
@@ -37,7 +37,7 @@ npm install @stefanasemota/sabi-auth
 Or install directly from GitHub:
 
 ```bash
-npm install git+https://github.com/stefanasemota/sabi-auth-lib.git#v1.3.10
+npm install git+https://github.com/stefanasemota/sabi-auth-lib.git#v1.6.3
 ```
 
 ## 🛠️ Configuration
