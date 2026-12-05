@@ -30,7 +30,6 @@ const SabiAuthProvider = ({ children, firebaseConfig, onLoginCallback, autoSessi
             // Intermediate Firebase state — wait for a definitive value
             if (u === undefined)
                 return;
-            console.log("🔐 SabiAuth: Token event, identity:", u?.email ?? "null");
             if (u) {
                 // 1. CACHE THE ID TOKEN
                 try {
@@ -48,19 +47,16 @@ const SabiAuthProvider = ({ children, firebaseConfig, onLoginCallback, autoSessi
                 catch (tokenErr) {
                     console.error("⚠️ SabiAuth: Failed to retrieve idToken", tokenErr);
                 }
-                // 3. LEGACY COOKIE SYNC (kept for backwards-compat with cookie-only sessions)
-                document.cookie = `__session=${u.uid}; path=/; max-age=604800; SameSite=Lax;`;
-                // 4. CHECK GLOBAL ADMIN STATUS
+                // 3. CHECK GLOBAL ADMIN STATUS
                 try {
                     const adminDoc = await (0, firestore_1.getDoc)((0, firestore_1.doc)(db, "roles_admin", u.uid));
                     setUser({
                         ...u,
                         isAdmin: adminDoc.exists(),
                     });
-                    // 5. TRIGGER SERVER-SIDE LOGIN LOGGING (if callback provided)
+                    // 4. TRIGGER SERVER-SIDE LOGIN LOGGING (if callback provided)
                     if (onLoginCallback) {
                         try {
-                            console.log("🔐 SabiAuth: Triggering login callback for", u.uid);
                             await onLoginCallback(u.uid);
                         }
                         catch (error) {

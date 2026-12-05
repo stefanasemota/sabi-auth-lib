@@ -1,6 +1,6 @@
 {
   "name": "@stefanasemota/sabi-auth",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "Lightweight Authentication & User Management library for Next.js 15 and Firebase with dependency-injected Server Actions and Sabi-Hub audit logging.",
   "author": {
     "name": "Stephan Asemota",

@@ -367,4 +367,29 @@ describe('SabiAuthProvider', () => {
             expect(mockNavigate).not.toHaveBeenCalled();
         });
     });
+
+    describe('v1.6.3: cookie & PII log hardening', () => {
+        it('does NOT write __session via document.cookie or log user PII on sign-in', async () => {
+            document.cookie = '__session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;';
+            const logSpy = jest.spyOn(console, 'log').mockImplementation(() => { });
+
+            (onIdTokenChanged as jest.Mock).mockImplementation((auth, callback) => {
+                callback(mockUser);
+                return jest.fn();
+            });
+            (getDoc as jest.Mock).mockResolvedValue({ exists: () => false });
+
+            render(
+                <SabiAuthProvider firebaseConfig={firebaseConfig} onLoginCallback={jest.fn().mockResolvedValue(undefined)}>
+                    <TestConsumer />
+                </SabiAuthProvider>
+            );
+
+            await waitFor(() => screen.getByTestId('user-email'));
+
+            expect(document.cookie).not.toContain('__session=');
+            expect(logSpy).not.toHaveBeenCalled();
+            logSpy.mockRestore();
+        });
+    });
 });
