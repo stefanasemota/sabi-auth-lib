@@ -4,6 +4,14 @@ All entries are ordered **newest at the top, oldest at the bottom** using `DD.MM
 
 ---
 
+## [05.12.2026] — Remove Client-Side Non-HttpOnly `__session` Cookie Write & PII Console Logs (v1.6.3)
+- **Origin:** Hostile OAuth AppSec Audit (`stefanasemota/sabi-auth-lib#8`, v1.6.3)
+- **Context:** `SabiAuthProvider.tsx` wrote a client-readable `document.cookie = "__session=..."` value on sign-in (exposing tokens/UIDs to XSS and shadowing server-set `HttpOnly` `__session` cookies) and logged user email/UID PII to the browser console via `console.log`.
+- **Decision:** Removed the client-side `document.cookie` `__session` write on sign-in (keeping server-managed `HttpOnly` session sync via `autoSessionCookie` / `POST /api/auth/session` and logout cleanup of legacy cookies), removed PII `console.log` statements, added a Jest security regression test in `src/__tests__/SabiAuthProvider.test.tsx`, bumped the package version to `1.6.3`, and synced `readMe.md`.
+- **Impact:** Consuming Next.js applications (`m2r-broadcaster`, `NaijaSpeak`, `our-mumu-don-do`) no longer leak session identifiers or user PII client-side or shadow server `HttpOnly` cookies.
+
+---
+
 ## [01.11.2026] — Harden Quality Guard CI Against Expired `SONAR_TOKEN` & Upgrade to Node 22
 - **Origin:** GitHub Actions PR check failure (`SonarScanner CLI 7.0.2.4839` JRE metadata 401 error)
 - **Context:** `SONAR_TOKEN` in GitHub Actions Secrets (last updated 9 months ago) expired/revoked on SonarCloud, causing `SonarSource/sonarqube-scan-action@v5.0.0` to fail when querying `/api/v2/analysis/jres` and blocking CI despite passing tests. Additionally, `quality.yml` used Node 20 and omitted `npm run lint` and `npm run test:bdd`.
