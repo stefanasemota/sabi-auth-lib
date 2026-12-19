@@ -9,6 +9,9 @@ jspm_packages/
 *service-account*.json
 *key*.json
 *.pem
+*.key
+.firebase/
+.genkit/
 
 # Artifacts & Scratch Logs
 *.tgz
