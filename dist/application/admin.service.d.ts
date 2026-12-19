@@ -8,6 +8,11 @@ import { NextResponse, NextRequest } from "next/server";
 import type { Firestore } from "firebase-admin/firestore";
 import type { Auth } from "firebase-admin/auth";
 /**
+ * Derives a deterministic HMAC-SHA256 session token from the admin secret
+ * so the plaintext password is never stored directly in the __session cookie.
+ */
+export declare function deriveAdminSessionToken(secret: string): string;
+/**
  * 1. THE MIDDLEWARE FACTORY
  * Ensures Firebase compatibility and prevents redirect loops.
  *
@@ -104,7 +109,7 @@ export declare function getAuthUserAction(): Promise<{
     error?: undefined;
 } | {
     isAuthenticated: boolean;
-    error: any;
+    error: string;
     user?: undefined;
 }>;
 /**
@@ -136,7 +141,7 @@ export declare function resolveUserIdentityAction(userId: string, defaultRole: s
     error?: undefined;
 } | {
     success: boolean;
-    error: any;
+    error: string;
     exists?: undefined;
     profile?: undefined;
     message?: undefined;
