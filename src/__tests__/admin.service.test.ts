@@ -58,7 +58,7 @@ describe('Admin Service (Generic Auth Actions)', () => {
             const result = await getAuthUserAction();
 
             expect(result.isAuthenticated).toBe(false);
-            expect(result.error).toBe('Cookie error');
+            expect(result.error).toBe('Authentication check failed.');
             expect(consoleSpy).toHaveBeenCalled();
             consoleSpy.mockRestore();
         });
@@ -102,7 +102,7 @@ describe('Admin Service (Generic Auth Actions)', () => {
             const result = await resolveUserIdentityAction('user-123', 'WAKA', { createdAt: { toDate: () => { throw new Error('Date error'); } } });
 
             expect(result.success).toBe(false);
-            expect(result.error).toBe('Date error');
+            expect(result.error).toBe('Failed to resolve user identity.');
             expect(consoleSpy).toHaveBeenCalled();
             consoleSpy.mockRestore();
         });
@@ -125,17 +125,23 @@ describe('Admin Service (Generic Auth Actions)', () => {
             expect(result.error).toBe('Invalid credentials');
         });
 
-        it('should set cookie and log event on success', async () => {
-            const { loginAdmin } = require('../application/admin.service');
+        it('should set signed HMAC cookie (not plaintext password) and log event on success', async () => {
+            const { loginAdmin, deriveAdminSessionToken } = require('../application/admin.service');
             const { logAuthEvent } = require('@stefanasemota/sabi-logger');
 
             const result = await loginAdmin('app-id', mockFormData, 'secure-password');
+            const expectedToken = deriveAdminSessionToken('secure-password');
 
             expect(result.success).toBe(true);
+            expect(expectedToken).not.toBe('secure-password');
             expect(mockCookieStore.set).toHaveBeenCalledWith(
                 '__session',
-                'secure-password',
-                expect.any(Object)
+                expectedToken,
+                expect.objectContaining({
+                    httpOnly: true,
+                    secure: true,
+                    sameSite: 'lax',
+                })
             );
             expect(logAuthEvent).toHaveBeenCalledWith({
                 uid: 'ADMIN_SHARED',
@@ -268,6 +274,15 @@ describe('Admin Service (Generic Auth Actions)', () => {
         it('should return error for invalid value', async () => {
             const result = await updateLockedFieldAction(mockDb, 'u1', 'f1', ' ', 'l1');
             expect(result.error).toContain('Invalid value');
+        });
+
+        it('should reject unsafe field names (prototype pollution / dot notation)', async () => {
+            const protoRes = await updateLockedFieldAction(mockDb, 'u1', '__proto__', 'val', 'l1');
+            expect(protoRes.error).toBe('Invalid field name.');
+
+            const dotRes = await updateLockedFieldAction(mockDb, 'u1', 'nested.field', 'val', 'l1');
+            expect(dotRes.error).toBe('Invalid field name.');
+            expect(mockDocUpdate).not.toHaveBeenCalled();
         });
 
         it('should call revalidatePath if paths are provided', async () => {

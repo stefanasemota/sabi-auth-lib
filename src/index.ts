@@ -14,6 +14,7 @@ export type { SabiAuthConfig, SabiUser, AuthContextType } from "./core/domain";
 // 2. Re-export Application Services
 export {
   createAdminMiddleware,
+  deriveAdminSessionToken,
   getAuthUserAction,
   getSabiServerSession,
   getSabiVerifiedSession,

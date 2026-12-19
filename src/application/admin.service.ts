@@ -6,12 +6,44 @@
 
 import 'server-only';
 
+import { createHmac, timingSafeEqual } from "crypto";
 import { NextResponse, NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import type { Firestore } from "firebase-admin/firestore";
 import type { Auth } from "firebase-admin/auth";
 import { logAuthEvent } from "@stefanasemota/sabi-logger";
+
+const UNSAFE_FIELD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function isSafeFieldName(name: string): boolean {
+    return (
+        typeof name === "string" &&
+        name.trim().length > 0 &&
+        !name.includes(".") &&
+        !name.includes("/") &&
+        !UNSAFE_FIELD_KEYS.has(name)
+    );
+}
+
+/**
+ * Derives a deterministic HMAC-SHA256 session token from the admin secret
+ * so the plaintext password is never stored directly in the __session cookie.
+ */
+export function deriveAdminSessionToken(secret: string): string {
+    return createHmac("sha256", secret)
+        .update("sabi-admin-session-v1")
+        .digest("hex");
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+    const bufA = Buffer.from(a, "utf8");
+    const bufB = Buffer.from(b, "utf8");
+    if (bufA.length !== bufB.length) {
+        return false;
+    }
+    return timingSafeEqual(bufA, bufB);
+}
 
 /**
  * 1. THE MIDDLEWARE FACTORY
@@ -40,12 +72,12 @@ export function createAdminMiddleware(adminPassword: string | undefined) {
         // Pass ALL /api/auth/* requests through without any check.
         // This allows sabi-auth's autoSessionCookie sync (POST /api/auth/session)
         // and any other auth API routes to function correctly.
-        if (pathname.startsWith("/api/auth")) {
+        if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) {
             return NextResponse.next();
         }
         // ─────────────────────────────────────────────────────────────────────
 
-        if (pathname.startsWith("/admin-login")) {
+        if (pathname === "/admin-login" || pathname.startsWith("/admin-login/")) {
             return NextResponse.next();
         }
 
@@ -54,8 +86,9 @@ export function createAdminMiddleware(adminPassword: string | undefined) {
             return NextResponse.redirect(new URL("/admin-login", request.url));
         }
 
-        if (pathname.startsWith("/admin-dashboard")) {
-            if (authToken !== adminPassword) {
+        if (pathname === "/admin-dashboard" || pathname.startsWith("/admin-dashboard/")) {
+            const expectedToken = deriveAdminSessionToken(adminPassword);
+            if (!authToken || !constantTimeEqual(authToken, expectedToken)) {
                 return NextResponse.redirect(new URL("/admin-login", request.url));
             }
         }
@@ -82,13 +115,18 @@ export async function loginAdmin(
 ) {
     const password = formData.get("password");
 
-    if (!correctPassword || password !== correctPassword) {
+    if (
+        !correctPassword ||
+        typeof password !== "string" ||
+        !constantTimeEqual(password, correctPassword)
+    ) {
         return { success: false, error: "Invalid credentials" };
     }
 
     const cookieStore = await cookies();
+    const sessionToken = deriveAdminSessionToken(correctPassword);
 
-    cookieStore.set("__session", correctPassword, {
+    cookieStore.set("__session", sessionToken, {
         httpOnly: true,
         secure: true,
         sameSite: "lax",
@@ -224,7 +262,7 @@ export async function getAuthUserAction() {
         };
     } catch (error: any) {
         console.error("❌ Error in getAuthUserAction:", error);
-        return { isAuthenticated: false, error: error.message };
+        return { isAuthenticated: false, error: "Authentication check failed." };
     }
 }
 
@@ -271,7 +309,7 @@ export async function resolveUserIdentityAction(userId: string, defaultRole: str
         };
     } catch (error: any) {
         console.error("❌ Error resolving user identity:", error);
-        return { success: false, error: error.message };
+        return { success: false, error: "Failed to resolve user identity." };
     }
 }
 
@@ -297,34 +335,61 @@ export async function updateLockedFieldAction(
     pathsToRevalidate: string[] = []
 ) {
     // 1. Validation
+    if (!isSafeFieldName(fieldName) || !isSafeFieldName(lockFieldName)) {
+        return { error: "Invalid field name." };
+    }
+
     if (!value || (typeof value === 'string' && value.trim().length < 2)) {
         return { error: `Invalid value for ${fieldName}.` };
     }
 
     try {
         const userRef = db.collection("users").doc(userId);
-        const userDoc = await userRef.get();
-
-        if (!userDoc.exists) {
-            return { error: "User profile not found." };
-        }
-
-        const userData = userDoc.data();
-
-        // 2. THE SECURITY LOCK
-        if (userData?.[lockFieldName] === true) {
-            return {
-                error: `This field is locked. Contact support to change.`
-            };
-        }
-
-        // 3. ATOMIC UPDATE
-        // We use a plain object update. Caller provides db, so we assume server env.
-        await userRef.update({
-            [fieldName]: typeof value === 'string' ? value.trim() : value,
+        const sanitizedValue = typeof value === 'string' ? value.trim() : value;
+        const updatePayload = {
+            [fieldName]: sanitizedValue,
             [lockFieldName]: true, // Lock the vault
             updatedAt: new Date().toISOString() // Assuming string storage for standard
-        });
+        };
+
+        const applyLockedUpdate = async (
+            readDoc: () => Promise<any>,
+            writeDoc: (data: Record<string, any>) => Promise<any> | any
+        ) => {
+            const userDoc = await readDoc();
+            if (!userDoc.exists) {
+                return { error: "User profile not found." };
+            }
+
+            const userData = userDoc.data();
+            // 2. THE SECURITY LOCK
+            if (userData?.[lockFieldName] === true) {
+                return {
+                    error: `This field is locked. Contact support to change.`
+                };
+            }
+
+            // 3. ATOMIC UPDATE
+            await writeDoc(updatePayload);
+            return null;
+        };
+
+        const lockError =
+            typeof (db as any).runTransaction === "function"
+                ? await db.runTransaction(async (tx) =>
+                      applyLockedUpdate(
+                          () => tx.get(userRef),
+                          (data) => tx.update(userRef, data)
+                      )
+                  )
+                : await applyLockedUpdate(
+                      () => userRef.get(),
+                      (data) => userRef.update(data)
+                  );
+
+        if (lockError) {
+            return lockError;
+        }
 
         // 4. SYNC CACHE
         if (pathsToRevalidate.length > 0) {
@@ -333,7 +398,7 @@ export async function updateLockedFieldAction(
 
         return {
             success: true,
-            message: `Locked! ${fieldName} set to: ${value}`
+            message: `Locked! ${fieldName} set to: ${sanitizedValue}`
         };
     } catch (error: any) {
         console.error("❌ Error in updateLockedFieldAction:", error);

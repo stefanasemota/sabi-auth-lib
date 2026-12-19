@@ -1,6 +1,6 @@
 jest.mock('server-only', () => ({}));
 
-import { createAdminMiddleware } from '../application/admin.service';
+import { createAdminMiddleware, deriveAdminSessionToken } from '../application/admin.service';
 import { NextRequest, NextResponse } from 'next/server';
 
 // Mock NextResponse
@@ -72,12 +72,22 @@ describe('Admin Middleware', () => {
         }));
     });
 
-    it('should allow access to /admin-dashboard if session token matches password', () => {
-        const req = createMockRequest('/admin-dashboard', adminPassword);
+    it('should allow access to /admin-dashboard if session token matches derived HMAC token', () => {
+        const req = createMockRequest('/admin-dashboard', deriveAdminSessionToken(adminPassword));
         const res = middleware(req);
 
         expect(NextResponse.next).toHaveBeenCalled();
         expect(res).toEqual({ type: 'next' });
+    });
+
+    it('should reject raw plaintext adminPassword in __session cookie', () => {
+        const req = createMockRequest('/admin-dashboard', adminPassword);
+        const res = middleware(req);
+
+        expect(NextResponse.redirect).toHaveBeenCalledWith(expect.objectContaining({
+            pathname: '/admin-login'
+        }));
+        expect(res).toEqual({ type: 'redirect', url: expect.any(Object) });
     });
 
     it('should allow access to non-admin routes even without session', () => {

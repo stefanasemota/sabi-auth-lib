@@ -100,7 +100,7 @@ export const SabiAuthProvider = ({
         // CLEANUP
         cachedIdTokenRef.current = null;
         setUser(null);
-        document.cookie = `__session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;`;
+        document.cookie = `__session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax;`;
 
         if (autoSessionCookie) {
           fetch("/api/auth/session", {
