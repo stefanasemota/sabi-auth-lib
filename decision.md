@@ -4,6 +4,14 @@ All entries are ordered **newest at the top, oldest at the bottom** using `DD.MM
 
 ---
 
+### [20.12.2026] - Upgrade `@stefanasemota/sabi-logger` to `v2.1.0` & Release `v1.6.5`
+- **Origin:** Dependency maintenance & downstream tarball refresh (`m2r-broadcaster`, `our-mumu-don-do`, `NaijaSpeak`)
+- **Context:** `@stefanasemota/sabi-logger` released `v2.1.0`, which raises its `firebase-admin` peer dependency to `>=14.7.0` and eliminates legacy `firebase-admin@13` transitive dependencies.
+- **Decision:** Updated `@stefanasemota/sabi-logger` from `#v2.0.4` to `#v2.1.0` and `devDependencies.firebase-admin` from `^13.6.1` to `^14.7.0` in `package.json`, refreshed `package-lock.json`, rebuilt `dist/`, bumped package version to `1.6.5`, and packed `stefanasemota-sabi-auth-1.6.5.tgz`.
+- **Impact:** Removes 41 legacy transitive packages (reducing `npm audit` findings from 32 to 19 moderate, 0 high, 0 critical) while preserving full TypeScript, Jest, and Vitest BDD compatibility.
+
+---
+
 ### [19.12.2026] - Security Audit Hardening, Transitive CVE Remediation & Least-Privilege CI (v1.6.4)
 - **Origin:** `aos-check-for-security-issues` audit and PR #12 Trivy CVE scan failure
 - **Context:** PR #12's Trivy filesystem scan flagged 39 `CRITICAL`/`HIGH` CVEs in `package-lock.json`, and a defensive security audit identified plaintext admin password storage in `__session`, non-constant-time comparisons, overly broad `/api/auth` middleware prefix matching, unvalidated/non-transactional `updateLockedFieldAction` writes, raw error leakage, missing `permissions:` in `quality.yml`, and missing secret exclusions in `.gitignore`.
