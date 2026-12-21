@@ -40,7 +40,7 @@
   ],
   "dependencies": {
     "@stefanasemota/sabi-logger": "github:stefanasemota/sabi-logger#v2.1.0",
-    "@stefanasemota/stripe-core-service": "git+https://github.com/stefanasemota/stripe-core-service.git#v1.0.11",
+    "@stefanasemota/stripe-core-service": "git+https://github.com/stefanasemota/stripe-core-service.git#v1.0.12",
     "firebase": ">=13.5.1",
     "server-only": "^0.0.1"
   },
